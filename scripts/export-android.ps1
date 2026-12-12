@@ -21,7 +21,7 @@ $appClasspath = @($stdlib,$gson,$annotations) -join ';'
 $sources = @(Get-ChildItem -LiteralPath '.content-export' -Filter '*.kt' | ForEach-Object {$_.FullName})
 & $javaBin -cp $compilerClasspath org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -classpath $appClasspath -d .content-export/export.jar @sources
 if ($LASTEXITCODE -ne 0) { throw 'Kotlin compilation failed' }
-& $javaBin -cp ".content-export/export.jar;$appClasspath" ExportKt .content-export/content.json
+& $javaBin -cp ".content-export/export.jar;$appClasspath" ExportKt .content-export/content.json (Join-Path $AndroidRoot "app/src/main/assets/garage_generations.tsv")
 if ($LASTEXITCODE -ne 0) { throw 'Kotlin export failed' }
 node scripts/export-android.mjs $AndroidRoot --assets
 if ($LASTEXITCODE -ne 0) { throw 'Asset export failed' }
