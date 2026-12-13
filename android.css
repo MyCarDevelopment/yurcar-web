@@ -5,3 +5,4 @@ aside{padding-top:25px;padding-bottom:20px}aside .aside-caption{margin-bottom:20
 .biz-listing strong{display:block;margin:10px 0}
 .biz-listing a{margin:6px 6px 0 0}
 nav a[href="#services"] span{color:var(--accent)}
+.biz-results:has(.biz-listing) + #full-service-results > p:only-child{display:none}

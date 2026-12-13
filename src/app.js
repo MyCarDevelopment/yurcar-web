@@ -64,7 +64,7 @@ if ($('#account-title')) {
 async function businessListings(route) {
   const search = $('#full-service-search');
   const box = document.createElement('div');
-  box.className = 'article-grid';
+  box.className = 'article-grid biz-results';
   search.closest('label').after(box);
   if (member?.account_type === 'company') {
     const link = document.createElement('a');

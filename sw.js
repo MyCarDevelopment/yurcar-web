@@ -1,4 +1,4 @@
-const CACHE='yurcar-shell-2026-12-13.1';
+const CACHE='yurcar-shell-2026-12-13.2';
 const FILES=['./','./assets/android/guide_garage_art_v1.webp','./index.html','./styles.css','./android.css','./parity.css','./full.css','./assets/vendor/leaflet/leaflet.js','./assets/vendor/leaflet/leaflet.css','./src/app.js','./src/data.js','./src/extended.js','./src/parity.js','./src/parity-model.js','./src/additions.js','./src/emergency.js','./src/versions.js','./assets/garage_generations.tsv','./src/full.js','./src/full-collections.js','./src/pwa-updates.js','./src/full-model.js','./src/full-map.js','./src/full-atlas.js','./src/car-mesh.js','./src/android-content.js','./src/legal-content.js','./src/repository.js','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('yurcar-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
