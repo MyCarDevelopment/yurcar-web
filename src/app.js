@@ -35,7 +35,7 @@ async function refreshAccount() {
 }
 let data=emptyData(),locked=false,installPrompt;const repo=new LocalRepository({getItem:key=>window.localStorage.getItem(localKey(key)),setItem:(key,value)=>window.localStorage.setItem(localKey(key),value)});
 try{data=await repo.load();}catch{locked=true;}
-const routes=[['home','⌂','Главная'],['sos','!','SOS'],['map','⌖','Карта услуг'],['settings','◉','Профиль'],['garage','▱','Мой авто'],['guide','▤','Справочник'],['atlas','◇','Атлас автомобиля'],['indicators','◉','Приборная панель'],['services','⚒','Услуги'],['products','▧','Товары'],['trip','↗','Перед дорогой'],['legal','▤','Документы']];
+const routes=[['home','⌂','Главная'],['sos','!','SOS'],['services','⚒','Услуги'],['map','⌖','Карта'],['settings','◉','Профиль'],['garage','▱','Мой авто'],['guide','▤','Справочник'],['atlas','◇','Атлас автомобиля'],['indicators','◉','Приборная панель'],['products','▧','Товары'],['trip','↗','Перед дорогой'],['legal','▤','Документы']];
 const active=()=>member?.consents_current ? (data.vehicles.find(v=>v.id===data.activeId)||data.vehicles[0]) : undefined;
 const num=n=>n===null?'Не указан':Number(n).toLocaleString('ru-RU');
 const button=(label,action,cls='secondary')=>`<button class="${cls}" data-action="${action}">${label}</button>`;
@@ -49,13 +49,70 @@ function render(){let route=location.hash.slice(1);if(!route){try{route=localSto
   return;
 }
 const pages={home,garage,guide:()=>heading('БАЗА ЗНАНИЙ','Понятно об автомобиле','Базовые материалы из сценариев Android-приложения.')+`<label class="search">⌕ <input id="search" type="search" placeholder="Найти материал" aria-label="Поиск по справочнику"></label><div id="articles" class="article-grid">${articles('')}</div>`,services:()=>heading('ВСЁ ДЛЯ АВТО','Услуги','Выберите категорию. Поиск откроется на Яндекс Картах.')+`<div class="article-grid">${services.map((s,i)=>`<a class="panel service" target="_blank" rel="noopener noreferrer" href="https://yandex.ru/maps/?text=${encodeURIComponent(s+' рядом')}"><span class="eyebrow">0${i+1} / УСЛУГИ</span><h2>${s}</h2><p>Найти на карте ↗</p></a>`).join('')}</div><p class="muted">Онлайн-запись, отзывы и реклама будут доступны после подключения общего сервера.</p>`,trip:()=>heading('МАЛЕНЬКИЙ РИТУАЛ','Перед дорогой','Несколько минут внимания для спокойной дороги.')+`<section class="panel trip"><div class="section-title"><h2>Готово ${data.checks.length} из ${(data.tripItems||checklist).length}</h2>${button('Сбросить','reset-checks','quiet')}</div><progress max="${(data.tripItems||checklist).length}" value="${data.checks.length}"></progress>${(data.tripItems||checklist).map((s,i)=>`<label class="check"><input type="checkbox" data-check="${i}" ${data.checks.includes(i)?'checked':''}><span>${esc(s)}</span><button type="button" class="quiet" data-action="rename-trip:${i}">Изменить</button><button type="button" class="quiet" data-action="delete-trip:${i}">Удалить</button></label>`).join('')}${button("+ Своя проверка","add-trip","secondary")}</section>`,settings:()=>heading('ВАШЕ ПРОСТРАНСТВО','Данные и настройки','Настройки этого браузера.')+`<section class="panel"><h2>Данные на этом устройстве</h2><p>Гараж хранится в браузере. Синхронизация с Android пока не подключена. Очистка данных браузера удалит локальные записи — сохраняйте резервную копию.</p><div class="actions">${button('Скачать копию JSON','export')}${button('Восстановить из копии','import')}${button('Удалить локальные данные','reset','quiet danger')}</div><input type="file" id="import-file" accept="application/json,.json" hidden></section><section class="panel"><h2>Установить Юркар</h2><p>В Android откройте меню браузера → «Установить приложение». На iPhone: Safari → «Поделиться» → «На экран Домой». Для установки нужен HTTPS или localhost.</p>${button('Установить','install')}</section><a class="secondary" href="#settings">Мой профиль</a>`};$('#app').innerHTML=(locked?`<section class="panel error"><h2>Не удалось прочитать сохранённые данные</h2><p>Исходные данные сохранены. Скачайте копию в настройках, прежде чем удалять их.</p><a href="#settings">Открыть настройки</a></section>`:'')+(completePage(route,{data,active,carArt})??profilePage(route)??preferencesPage(route)??extendedPage(route,{active,carArt})??(pages[route==='settings/data'?'settings':route]||home)());if(route==='garage'&&active())$('#app').insertAdjacentHTML('beforeend','<div id="garage-extra">'+garageSupplement(active())+'</div>');if(route==='settings/data')$('#app').insertAdjacentHTML('beforeend','<a class="secondary" href="#legal">Документы и конфиденциальность →</a>');afterRender(route);afterComplete(route,{data,active,carArt});
+if ($('#full-service-search')) businessListings(route);
 if ($('#account-title')) {
   if (member) {
     $('#account-title').textContent = member.company_name || member.display_name;
     $('#account-detail').textContent = member.email;
     $('#account-link').textContent = member.is_admin ? 'Аккаунт и журнал согласий' : 'Аккаунт, соглашения и выход';
+    if (member.account_type === 'company') {
+      $('#account-link').textContent = 'Кабинет бизнеса · Управление услугами';
+      $('#account-detail').textContent = 'Базовый · Бесплатное размещение';
+    }
   } else if (member === undefined) $('#account-detail').textContent = 'Сервер аккаунтов недоступен. Проверьте подключение.';
 }}
+async function businessListings(route) {
+  const search = $('#full-service-search');
+  const box = document.createElement('div');
+  box.className = 'article-grid';
+  search.closest('label').after(box);
+  if (member?.account_type === 'company') {
+    const link = document.createElement('a');
+    link.className = 'primary';
+    link.href = accountUrl;
+    link.textContent = 'Моя компания · Управлять услугами →';
+    $('#app h1')?.after(link);
+  }
+  const category = route.split('/')[1];
+  try {
+    const response = await fetch('https://api.yurcar.ru/v1/services', {
+      credentials:'include', cache:'no-store', signal:AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw Error();
+    const cards = await response.json();
+    if (!box.isConnected) return;
+    function draw() {
+      box.replaceChildren();
+      for (const card of cards) {
+        const offers = card.offers.filter(o => !category || o.category === category);
+        const info = [card.company_name,card.address,card.hours,card.brands,card.about];
+        const terms = [...info,...offers.map(o=>o.title)].join(' ').toLowerCase();
+        if (!offers.length || !terms.includes(search.value.trim().toLowerCase())) continue;
+        const article = document.createElement('article');
+        article.className = 'panel biz-listing';
+        function append(tag,value) {
+          const el = document.createElement(tag);
+          el.textContent = value;
+          article.append(el);
+          return el;
+        }
+        append('small','ДАННЫЕ КОМПАНИИ').className = 'eyebrow';
+        append('h2',info.shift());
+        info.filter(Boolean).forEach(line=>append('p',line));
+        for (const o of offers) append('strong',o.title+' · от '+o.price.toLocaleString('ru-RU')+' ₽');
+        const call = append('a','Позвонить '+card.phone);
+        call.href = 'tel:'+card.phone;
+        call.className = 'primary';
+        const map = append('a','На карте');
+        map.href = 'https://yandex.ru/maps/?text='+encodeURIComponent(card.address);
+        map.className = 'secondary';
+        box.append(article);
+      }
+    }
+    search.addEventListener('input',draw);
+    draw();
+  } catch { box.textContent = 'Предложения компаний сейчас недоступны. Ниже — встроенный справочник.'; }
+}
 function articles(q){const found=guide.filter(a=>(a.title+' '+a.text).toLowerCase().includes(q.toLowerCase()));return found.length?found.map(a=>`<article class="panel article"><span class="feature-icon">${a.icon}</span><p class="eyebrow">${a.category}</p><h2>${a.title}</h2><p>${a.text}</p></article>`).join(''):'<p class="muted">Ничего не найдено. Попробуйте другой запрос.</p>';}
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('visible');setTimeout(()=>$('#toast').classList.remove('visible'),4000);}
 async function save(next){if(locked)throw Error('Сначала восстановите данные или удалите повреждённую копию в настройках');await repo.save(next);data=next;render();}
