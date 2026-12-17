@@ -1,3 +1,4 @@
+import {attachRequests} from './requests.js';
 import {versionPicker} from './versions.js';
 import {registerPwa} from './pwa-updates.js';
 import {LocalRepository,emptyData,validate,today,due} from './repository.js';
@@ -25,6 +26,7 @@ async function refreshAccount() {
   const result = await account();
   if (request !== accountRequest) return;
   if (result?.id !== member?.id) {
+    document.querySelector('.job-dialog')?.close();
     document.querySelector('#modal')?.close();
     member = result;
     data = emptyData();
@@ -49,6 +51,7 @@ function render(){let route=location.hash.slice(1);if(!route){try{route=localSto
   return;
 }
 const pages={home,garage,guide:()=>heading('БАЗА ЗНАНИЙ','Понятно об автомобиле','Базовые материалы из сценариев Android-приложения.')+`<label class="search">⌕ <input id="search" type="search" placeholder="Найти материал" aria-label="Поиск по справочнику"></label><div id="articles" class="article-grid">${articles('')}</div>`,services:()=>heading('ВСЁ ДЛЯ АВТО','Услуги','Выберите категорию. Поиск откроется на Яндекс Картах.')+`<div class="article-grid">${services.map((s,i)=>`<a class="panel service" target="_blank" rel="noopener noreferrer" href="https://yandex.ru/maps/?text=${encodeURIComponent(s+' рядом')}"><span class="eyebrow">0${i+1} / УСЛУГИ</span><h2>${s}</h2><p>Найти на карте ↗</p></a>`).join('')}</div><p class="muted">Онлайн-запись, отзывы и реклама будут доступны после подключения общего сервера.</p>`,trip:()=>heading('МАЛЕНЬКИЙ РИТУАЛ','Перед дорогой','Несколько минут внимания для спокойной дороги.')+`<section class="panel trip"><div class="section-title"><h2>Готово ${data.checks.length} из ${(data.tripItems||checklist).length}</h2>${button('Сбросить','reset-checks','quiet')}</div><progress max="${(data.tripItems||checklist).length}" value="${data.checks.length}"></progress>${(data.tripItems||checklist).map((s,i)=>`<label class="check"><input type="checkbox" data-check="${i}" ${data.checks.includes(i)?'checked':''}><span>${esc(s)}</span><button type="button" class="quiet" data-action="rename-trip:${i}">Изменить</button><button type="button" class="quiet" data-action="delete-trip:${i}">Удалить</button></label>`).join('')}${button("+ Своя проверка","add-trip","secondary")}</section>`,settings:()=>heading('ВАШЕ ПРОСТРАНСТВО','Данные и настройки','Настройки этого браузера.')+`<section class="panel"><h2>Данные на этом устройстве</h2><p>Гараж хранится в браузере. Синхронизация с Android пока не подключена. Очистка данных браузера удалит локальные записи — сохраняйте резервную копию.</p><div class="actions">${button('Скачать копию JSON','export')}${button('Восстановить из копии','import')}${button('Удалить локальные данные','reset','quiet danger')}</div><input type="file" id="import-file" accept="application/json,.json" hidden></section><section class="panel"><h2>Установить Юркар</h2><p>В Android откройте меню браузера → «Установить приложение». На iPhone: Safari → «Поделиться» → «На экран Домой». Для установки нужен HTTPS или localhost.</p>${button('Установить','install')}</section><a class="secondary" href="#settings">Мой профиль</a>`};$('#app').innerHTML=(locked?`<section class="panel error"><h2>Не удалось прочитать сохранённые данные</h2><p>Исходные данные сохранены. Скачайте копию в настройках, прежде чем удалять их.</p><a href="#settings">Открыть настройки</a></section>`:'')+(completePage(route,{data,active,carArt})??profilePage(route)??preferencesPage(route)??extendedPage(route,{active,carArt})??(pages[route==='settings/data'?'settings':route]||home)());if(route==='garage'&&active())$('#app').insertAdjacentHTML('beforeend','<div id="garage-extra">'+garageSupplement(active())+'</div>');if(route==='settings/data')$('#app').insertAdjacentHTML('beforeend','<a class="secondary" href="#legal">Документы и конфиденциальность →</a>');afterRender(route);afterComplete(route,{data,active,carArt});
+attachRequests(member,active());
 if ($('#full-service-search')) businessListings(route);
 if ($('#account-title')) {
   if (member) {
