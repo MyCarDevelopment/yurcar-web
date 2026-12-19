@@ -32,7 +32,7 @@ function menu(parent,title,values){
 export function attachRequests(member,vehicle){
   const search=document.querySelector('#full-map-search');
   if(search){
-    const row=search.parentElement;
+    const row=document.querySelector('.map-links')||search.parentElement;
     const parking=add(row,'a','Парковки СПб ↗','secondary');
     parking.href='https://parking.spb.ru/';
     parking.target='_blank';

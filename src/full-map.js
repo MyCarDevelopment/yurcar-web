@@ -1,15 +1,123 @@
 import {content as c} from './android-content.js';
 import {escapeHTML as e} from './extended.js';
-import {clusterPlaces,normalized} from './full-model.js';
-const labels={GLASS:'Автостёкла',STO:'СТО',TIRE:'Шиномонтаж',BODYWORK:'Кузовной ремонт',POUND:'Штрафстоянки'},colors={GLASS:'#86d4f1',STO:'#ffa666',TIRE:'#80c8b1',BODYWORK:'#b6a4e7',POUND:'#67bce7'};
-let loader,cleanup=()=>{},state={types:[],query:'',lat:59.94,lon:30.32,zoom:11};
-function leaflet(){if(window.L)return Promise.resolve(window.L);if(loader)return loader;loader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='./assets/vendor/leaflet/leaflet.js';script.onload=()=>resolve(window.L);script.onerror=()=>{loader=null;script.remove();reject(Error('Не удалось загрузить карту'));};document.head.append(script);});return loader;}
-export const mapHTML=()=>`<div class="page-heading"><div><p class="eyebrow">САНКТ-ПЕТЕРБУРГ И ОБЛАСТЬ</p><h1>Карта услуг</h1><p class="muted">Сервисы, шиномонтаж, кузовной ремонт и штрафстоянки</p></div></div><div class="map-search"><input id="full-map-search" type="search" placeholder="Название, адрес или услуга" aria-label="Поиск мест"><button class="secondary" id="geo-locate">Моё местоположение</button></div><fieldset class="map-types"><legend class="sr-only">Категории мест</legend><label><input type="checkbox" data-map-type="STO">СТО</label><label><input type="checkbox" data-map-type="TIRE">Шиномонтаж</label><label><input type="checkbox" data-map-type="BODYWORK">Кузовной ремонт</label><label><input type="checkbox" data-map-type="POUND">Штрафстоянки</label><label><input type="checkbox" data-map-type="GLASS">Автостёкла</label><button class="quiet" id="map-all-types">Все категории</button><button class="quiet" id="map-fit">Все на карте</button></fieldset><p id="map-status" role="status" class="muted">Карта загружается…</p><div id="full-map" aria-label="Интерактивная карта автомобильных мест"></div><section id="map-detail" class="panel" hidden></section><div class="section-title"><h2>Места на карте</h2><span id="place-count"></span></div><div id="full-map-results" class="article-grid"></div>`;
-export function destroyMap(){cleanup();cleanup=()=>{};}
-export async function mountMap(pointIndex){destroyMap();const container=document.querySelector('#full-map');if(!container)return;const results=document.querySelector('#full-map-results'),status=document.querySelector('#map-status'),query=document.querySelector('#full-map-search'),typeInputs=[...document.querySelectorAll('[data-map-type]')];if(location.hash==='#map/pound'){state.types=['POUND'];state.query='';}for(const input of typeInputs)input.parentElement.append(' · '+c.places.filter(p=>p.type===input.dataset.mapType).length);query.value=state.query;for(const input of typeInputs)input.checked=state.types.includes(input.dataset.mapType);let map,layer,userMarker,stopped=false;cleanup=()=>{stopped=true;if(map){const center=map.getCenter();state={...state,lat:center.lat,lon:center.lng,zoom:map.getZoom()};map.remove();}};
-const rows=()=>{const terms=normalized(query.value).trim().split(/\s+/).filter(Boolean);return c.places.filter(p=>(!typeInputs.some(x=>x.checked)||typeInputs.some(x=>x.checked&&x.dataset.mapType===p.type))&&terms.every(t=>normalized(p.companyName+' '+p.services.join(' ')).includes(t)));};
-const routeLink=p=>'https://yandex.ru/maps/?pt='+p.longitude+','+p.latitude+'&z=16&l=map';
-function select(p){const detail=document.querySelector('#map-detail');detail.hidden=false;detail.innerHTML=`<div class="section-title"><h2>${e(p.companyName)}</h2><button class="quiet" id="close-map-detail" aria-label="Закрыть карточку места">✕</button></div><p>${e(labels[p.type])}</p><ul>${p.services.map(s=>`<li>${e(s)}</li>`).join('')}</ul><div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer" href="${e(routeLink(p))}">Построить маршрут</a>${p.sourceUrl?`<a class="secondary" target="_blank" rel="noopener noreferrer" href="${e(p.sourceUrl)}">Официальный источник</a>`:''}</div><p class="muted">${p.checkedAt?'Дата проверки в приложении: '+e(p.checkedAt):'Сведения из каталога приложения; уточните актуальность перед поездкой.'}</p>`;detail.querySelector('button').onclick=()=>detail.hidden=true;if(map)map.setView([p.latitude,p.longitude],Math.max(15,map.getZoom()));detail.scrollIntoView({block:'nearest',behavior:'smooth'});}
-function update(){const places=rows();state.query=query.value;state.types=typeInputs.filter(x=>x.checked).map(x=>x.dataset.mapType);document.querySelector('#place-count').textContent='Найдено мест: '+places.length;results.innerHTML=places.map(p=>`<article class="panel"><p class="eyebrow">${e(labels[p.type])}</p><h2>${e(p.companyName)}</h2><p>${e(p.services.join(' · '))}</p><button class="secondary" data-place="${c.places.indexOf(p)}">Показать на карте</button></article>`).join('')||'<section class="panel"><h2>Места не найдены</h2><p>Измените запрос или категорию.</p></section>';results.querySelectorAll('[data-place]').forEach(button=>button.onclick=()=>select(c.places[Number(button.dataset.place)]));if(!map||!layer)return;layer.clearLayers();for(const cluster of clusterPlaces(places,map.getZoom())){const isCluster=cluster.points.length>1,first=cluster.points[0],color=colors[first.type],label=isCluster?String(cluster.points.length):labels[first.type];const icon=window.L.divIcon({className:'yurcar-map-pin',html:`<span style="background:${color}">${isCluster?cluster.points.length:first.type==='POUND'?'P':first.type==='TIRE'?'◉':'⚒'}</span>`,iconSize:[38,38],iconAnchor:[19,19]});const marker=window.L.marker([cluster.latitude,cluster.longitude],{icon,title:isCluster?cluster.points.length+' мест — увеличить карту':first.companyName,alt:label});marker.on('click',()=>isCluster?map.setView([cluster.latitude,cluster.longitude],Math.min(map.getZoom()+2,19)):select(first));marker.addTo(layer);marker.getElement()?.setAttribute('aria-label',isCluster?cluster.points.length+' мест — увеличить карту':first.companyName);}}
-query.oninput=update;typeInputs.forEach(input=>input.onchange=update);document.querySelector('#map-all-types').onclick=()=>{typeInputs.forEach(x=>x.checked=false);update();};document.querySelector('#map-fit').onclick=()=>{const points=rows();if(map&&points.length)map.fitBounds(points.map(p=>[p.latitude,p.longitude]),{padding:[30,30],maxZoom:15});};update();document.querySelector('#geo-locate').onclick=()=>{if(!navigator.geolocation){status.textContent='Браузер не поддерживает определение местоположения.';return;}status.textContent='Браузер запросит доступ к местоположению. Координаты не сохраняются.';navigator.geolocation.getCurrentPosition(position=>{if(stopped||!map)return;const {latitude,longitude}=position.coords;map.setView([latitude,longitude],14);if(userMarker)userMarker.remove();userMarker=window.L.circleMarker([latitude,longitude],{radius:9,color:'#fff',fillColor:'#2e87e6',fillOpacity:1,weight:3}).addTo(map);status.textContent='Ваше местоположение показано на карте.';},error=>{if(!stopped)status.textContent=error.code===1?'Доступ к местоположению не разрешён. Выберите место вручную.':'Не удалось определить местоположение. Выберите место вручную.';},{enableHighAccuracy:false,timeout:12000,maximumAge:60000});};
-try{const L=await leaflet();if(stopped||!container.isConnected)return;map=L.map(container,{scrollWheelZoom:false}).setView([state.lat,state.lon],state.zoom);const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);tiles.on('tileerror',()=>{if(!stopped)status.textContent='Подложка карты недоступна. Каталог, карточки и маршруты остаются доступны.';});tiles.on('load',()=>{if(!stopped&&navigator.onLine)status.textContent='Выберите метку или место в списке. Для масштаба используйте + и −.';});layer=L.layerGroup().addTo(map);map.on('zoomend',update);update();if(location.hash==='#map/pound')document.querySelector('#map-fit').click();const selected=c.places[Number(pointIndex)];if(pointIndex!==undefined&&selected)select(selected);}catch(error){if(!stopped)status.textContent=error.message+'. Места доступны списком ниже.';}}
+import {normalized} from './full-model.js';
+import {categories,route,widgetUrl,loadMaps,interactive} from './yandex.js';
+import {webKey} from './map-config.js';
+
+let cleanup=()=>{};
+const state={types:[],query:''};
+export function filterPlaces(query,types=[]){
+ const words=normalized(query).trim().split(/\s+/);
+ return c.places.filter(p=>{
+  const text=normalized([p.companyName,categories[p.type][0],...p.services].join(' '));
+  return (!types.length||types.includes(p.type))&&words.every(word=>text.includes(word));
+ });
+}
+export const mapHTML=()=>`<section class="service-map">
+ <div class="section-title"><div><h1>Сервисы на карте</h1><p class="muted">СПб и Ленобласть · подборка мест</p></div><button id="list-toggle" class="secondary" aria-controls="full-map-results">Список</button></div>
+ <div class="map-links"><a class="secondary" href="#services">Услуги</a></div>
+ <div class="map-search"><input id="full-map-search" type="search" placeholder="Название, услуга или адрес" aria-label="Поиск мест"><button class="secondary" id="geo-locate">Моё местоположение</button></div>
+ <div class="map-filters" role="group" aria-label="Категории мест"><button data-type="">Все</button>${Object.entries(categories).map(([id,[label,color]])=>`<button data-type="${id}" style="--pin:${color}">${label} · <span></span></button>`).join('')}</div>
+ <div class="map-toolbar"><span id="place-count" aria-live="polite"></span><button class="quiet" id="map-fit">Все на карте</button></div>
+ <div class="map-layout"><div id="full-map" aria-label="Яндекс Карты"></div><div id="full-map-results"></div></div>
+ <p id="map-status" role="status" class="muted"></p><section id="map-detail" class="panel" hidden></section>
+ </section>`;
+export function destroyMap(){cleanup();cleanup=()=>{}}
+export async function mountMap(pointIndex){
+ destroyMap();
+ const root=document.querySelector('.service-map');
+ if(!root)return;
+ const $=s=>root.querySelector(s),box=$('#full-map'),list=$('#full-map-results'),detail=$('#map-detail'),query=$('#full-map-search'),status=$('#map-status'),toggle=$('#list-toggle');
+ let overview=Boolean(state.query||state.types.length||pointIndex||location.hash==='#map/pound'),active=true,api,user,focus,selected,rows=[],timer,open=!matchMedia('(max-width:760px)').matches;
+ const point=/^\d+$/.test(pointIndex)?c.places[pointIndex]:null;
+ if(point||location.hash==='#map/pound'){
+  state.query='';state.types=point?[]:['POUND'];
+ }
+ query.value=state.query;
+ function showList(value){
+  open=value;list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+  toggle.textContent=(open?'Скрыть':'Список')+' · '+rows.length;
+  $('.map-layout').classList.toggle('with-list',open);
+  api?.resize();
+ }
+ function draw(){
+  if(!active)return;
+  if(!navigator.onLine){
+   if(!api)box.replaceChildren();
+   status.textContent='Нет подключения. Выберите место из сохранённого списка.';
+   box.hidden=true;showList(true);return;
+  }
+  box.hidden=false;
+  if(api){api.resize();api.update(rows,focus,user,overview);status.textContent='Выберите метку на карте или место в списке.';return}
+  const url=widgetUrl(rows,focus,user,overview);
+  if(box.firstChild?.src!==url){
+   const frame=document.createElement('iframe');
+   frame.src=url;frame.title='Яндекс Карты · '+(selected?.companyName||'Сервисы Санкт-Петербурга');
+   frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';box.replaceChildren(frame);
+  }
+  status.textContent='Выберите место в списке, чтобы увидеть его на Яндекс Картах и построить маршрут.';
+ }
+ function card(p){
+  detail.hidden=!p;
+  if(!p){detail.replaceChildren();return}
+  detail.innerHTML=`<div class="section-title"><p class="eyebrow">${categories[p.type][0]}</p><button class="quiet" aria-label="Закрыть карточку места">✕</button></div>
+   <h2>${e(p.companyName)}</h2><p>${p.services.map(e).join(' · ')}</p>
+   <div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer" href="${e(route(p,user))}">Проложить маршрут ↗</a>
+   ${p.sourceUrl?`<a class="secondary" target="_blank" rel="noopener noreferrer" href="${e(p.sourceUrl)}">Официальный источник ↗</a>`:''}</div>
+   <p class="muted">${p.checkedAt?'Данные проверены '+e(p.checkedAt)+'. ':''}Услуги и адрес уточняйте перед поездкой.</p>`;
+  detail.querySelector('button').onclick=()=>select(null);
+ }
+ function select(p){
+  clearTimeout(timer);
+  selected=focus=p;card(p);
+  for(const b of list.querySelectorAll('[data-place]'))b.setAttribute('aria-pressed',String(c.places[b.dataset.place]===p));
+  if(p&&matchMedia('(max-width:760px)').matches)showList(false);
+  draw();
+  if(p)detail.scrollIntoView({block:'nearest'});
+ }
+ function update(delay=0,fit=true){
+  overview=fit;
+  clearTimeout(timer);selected=focus=null;card(null);
+  state.query=query.value;rows=filterPlaces(state.query,state.types);
+  for(const b of root.querySelectorAll('[data-type]')){
+   const id=b.dataset.type;b.setAttribute('aria-pressed',String(id?state.types.includes(id):!state.types.length));
+   if(id)b.querySelector('span').textContent=filterPlaces(state.query,[id]).length;
+  }
+  $('#place-count').textContent='Найдено: '+rows.length;
+  $('#map-fit').disabled=!rows.length;
+  list.innerHTML=rows.map(p=>`<button data-place="${c.places.indexOf(p)}" style="--pin:${categories[p.type][1]}"><strong>${e(p.companyName)}</strong><small>${categories[p.type][0]}</small><span>${e(p.services.at(-1))}</span></button>`).join('')||'<h3>Места не найдены</h3><button class="secondary" id="map-reset">Сбросить фильтры</button>';
+  list.scrollTop=0;showList(open||!rows.length);
+  if($('#map-reset'))$('#map-reset').onclick=()=>{query.value='';state.types=[];update()};
+  timer=setTimeout(draw,delay);
+ }
+ list.onclick=event=>{const b=event.target.closest('[data-place]');if(b)select(c.places[b.dataset.place])};
+ toggle.onclick=()=>{showList(!open);if(open)list.scrollIntoView({block:'nearest'})};
+ $('#map-fit').onclick=()=>{overview=true;select(null);box.scrollIntoView({block:'nearest'})};
+ query.oninput=()=>{open=true;update(350)};
+ for(const b of root.querySelectorAll('[data-type]'))b.onclick=()=>{
+  const id=b.dataset.type;
+  state.types=!id?[]:state.types.includes(id)?state.types.filter(x=>x!==id):[...state.types,id];
+  update();
+ };
+ const geo=$('#geo-locate');
+ geo.onclick=()=>{
+  if(!navigator.geolocation){status.textContent='Браузер не поддерживает геолокацию.';return}
+  geo.disabled=true;status.textContent='Определяем местоположение для показа на Яндекс Картах…';
+  navigator.geolocation.getCurrentPosition(pos=>{
+   if(!active)return;
+   geo.disabled=false;user={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
+   focus=user;card(selected);draw();status.textContent='Вы на карте. Маршрут будет построен от вашего местоположения.';
+  },()=>{if(active){geo.disabled=false;status.textContent='Не удалось определить местоположение. Выберите место вручную.'}},{timeout:12000,maximumAge:60000});
+ };
+ cleanup=()=>{active=false;clearTimeout(timer);api?.destroy();window.removeEventListener('online',draw);window.removeEventListener('offline',draw)};
+ window.addEventListener('online',draw);window.addEventListener('offline',draw);
+ update(0,overview);
+ if(point)select(point);
+ if(webKey&&navigator.onLine){
+  try{
+   const ym=await loadMaps(webKey);
+   if(!active||!root.isConnected)return;
+   box.replaceChildren();api=interactive(ym,box,select);draw();
+  }catch{if(active){api?.destroy();api=null;draw()}}
+ }
+}
