@@ -8,6 +8,8 @@ export function validate(data) {
  for (const v of data.vehicles) {
   if (!v || typeof v.id !== 'string' || ids.has(v.id) || typeof v.brand !== 'string' || !v.brand.trim() || v.brand.length > 60 || typeof v.model !== 'string' || !v.model.trim() || v.model.length > 60) throw Error('Проверьте автомобили');
   ids.add(v.id);
+  if(v.condition!==undefined&&!['UNSET','READY','REPAIR','SERVICE','UPGRADE'].includes(v.condition))throw Error('Проверьте статус авто');
+  if(v.focusTaskId!=null&&typeof v.focusTaskId!=='string')throw Error('Проверьте план работ');
   for(const key of ['generation','engine'])if(v[key]!==undefined&&(typeof v[key]!=='string'||v[key].length>100))throw Error('Проверьте паспорт автомобиля');
   for(const [key,values] of Object.entries({fuel:['UNKNOWN','PETROL','DIESEL','HYBRID','ELECTRIC','GAS'],gearbox:['UNKNOWN','MANUAL','AUTO','CVT','ROBOT','REDUCTION'],driving:['MIXED','SHORT','HIGHWAY','HEAVY']}))if(v[key]!==undefined&&!values.includes(v[key]))throw Error('Проверьте характеристики автомобиля');
   if (v.mileage !== null && (!Number.isInteger(v.mileage) || v.mileage < 0 || v.mileage > 9999999)) throw Error('Неверный пробег');

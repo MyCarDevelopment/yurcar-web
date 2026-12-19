@@ -43,25 +43,27 @@ export function attachRequests(member,vehicle){
   const profile=document.querySelector('#account-link');
   if(profile) button(profile.parentElement,member.account_type==='company'?'Заявки водителей':'Мои заявки и предложения',()=>openInbox(member),'secondary request-link');
   if(vehicle && member.account_type==='individual'){
+    const focus=vehicle.tasks.find(t=>t.id===vehicle.focusTaskId);
+    if(focus)for(const b of document.querySelectorAll('[data-quote]'))b.onclick=()=>openInbox(member,'care',focus.title,vehicle.brand+' '+vehicle.model);
     for(const action of document.querySelectorAll('.care-grid [data-action^="complete:"]')){
       const task=vehicle.tasks.find(t=>t.id===action.dataset.action.slice(9));
-      if(task) button(action.parentElement,'Запросить цены',()=>openInbox(member,'care',task.title,vehicle.brand+' '+vehicle.model));
+      if(task&&task.id!==vehicle.focusTaskId) button(action.parentElement,'Запросить цены',()=>openInbox(member,'care',task.title,vehicle.brand+' '+vehicle.model));
     }
   }
 }
 
-function openInbox(member,source='',title='',car=''){
+export function openInbox(member,source='',title='',car='',ticket='',inline=null){
   if(!member?.consents_current){location.hash='settings';return;}
-  const dialog=add(document.body,'dialog','','full-dialog job-dialog');
+  const dialog=inline||add(document.body,'dialog','','full-dialog job-dialog');
   dialog.dataset.owner=member.id;
-  dialog.onclose=()=>dialog.remove();
+  if(!inline)dialog.onclose=()=>dialog.remove();
   const top=add(dialog,'div','','section-title');
   add(top,'h2','Заявки');
-  button(top,'Закрыть',()=>dialog.close(),'quiet');
+  if(!inline)button(top,'Закрыть',()=>dialog.close(),'quiet');
   const status=add(dialog,'p');
   status.role='status';
   const main=add(dialog,'div');
-  dialog.showModal();
+  if(!inline)dialog.showModal();
   let busy=false;
   async function send(path='',body){
     if(busy)return;
@@ -70,7 +72,7 @@ function openInbox(member,source='',title='',car=''){
     status.textContent='Загрузка…';
     let saved=false;
     try{
-      const options={credentials:'include',cache:'no-store'};
+      const options={credentials:'include',cache:'no-store',signal:AbortSignal.timeout(15000)};
       if(body){
         const res=await fetch(endpoint+path,{...options,method:'POST',headers:{'Content-Type':'application/json','X-Yurcar-CSRF':'1'},body:JSON.stringify(body)});
         if(!res.ok){
@@ -91,7 +93,10 @@ function openInbox(member,source='',title='',car=''){
       else add(main,'p',data.business?'По категориям вашей компании. Один ответ на заявку.':'Для записи позвоните в сервис. Цены предварительные.');
       button(main,'Обновить',()=>send());
       if(!data.items.length)add(main,'p','Активных заявок пока нет.');
+      if(ticket)button(main,'Все заявки',()=>{ticket='';send()});
+      if(ticket&&!data.items.some(x=>x.id===ticket))add(main,'p','Заявка больше не активна.');
       for(const row of data.items){
+        if(ticket&&row.id!==ticket)continue;
         const card=add(main,'article','','panel');
         const base='/'+row.id;
         add(card,'small',row.source==='map'?'ПОМОЩЬ НА ДОРОГЕ':'ПЛАН ОБСЛУЖИВАНИЯ','eyebrow');
@@ -124,10 +129,9 @@ function openInbox(member,source='',title='',car=''){
     }finally{busy=false;main.inert=false;dialog.scrollTop=0;}
   }
   if(!source||member.account_type==='company'){send();return;}
-  add(main,'p','Закрытый пилот. Отправка доступна, когда в категории есть допущенная компания.');
   add(main,'h3',source==='map'?'Помощь на дороге · 24 часа':'Работа из плана · 7 дней');
   if(source==='map')add(main,'p','Это не экстренный вызов. Ответ не гарантирован.');
-  add(main,'p','Допущенные к пилоту компании выбранной категории увидят поля ниже. Не указывайте контакты, номера, VIN или точный адрес.');
+  add(main,'p','Заявку увидят все компании, опубликовавшие услуги в этой категории. Юркар не проверяет их реквизиты. Не указывайте контакты, номера, VIN или точный адрес.');
   const form=add(main,'form');
   const category=menu(form,'Категория',categories.map(c=>[c.id,c.title]));
   category.value=source==='map'?'towing':'maintenance';

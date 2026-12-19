@@ -6,14 +6,14 @@ $cacheRoot = Join-Path $env:USERPROFILE '.gradle/caches/modules-2/files-2.1'
 function Find-Jar([string]$group,[string]$artifact,[string]$version) {
   return (Get-ChildItem -LiteralPath (Join-Path $cacheRoot "$group/$artifact/$version") -Recurse -Filter "$artifact-$version.jar" | Select-Object -First 1).FullName
 }
-$compiler = Find-Jar 'org.jetbrains.kotlin' 'kotlin-compiler-embeddable' '2.1.20'
-$stdlib = Find-Jar 'org.jetbrains.kotlin' 'kotlin-stdlib' '2.1.20'
-$runtime = Find-Jar 'org.jetbrains.kotlin' 'kotlin-script-runtime' '2.1.20'
-$daemon = Find-Jar 'org.jetbrains.kotlin' 'kotlin-daemon-embeddable' '2.1.20'
+$compiler = Find-Jar 'org.jetbrains.kotlin' 'kotlin-compiler-embeddable' '2.0.21'
+$stdlib = Find-Jar 'org.jetbrains.kotlin' 'kotlin-stdlib' '2.0.21'
+$runtime = Find-Jar 'org.jetbrains.kotlin' 'kotlin-script-runtime' '2.0.21'
+$daemon = Find-Jar 'org.jetbrains.kotlin' 'kotlin-daemon-embeddable' '2.0.21'
 $trove = Find-Jar 'org.jetbrains.intellij.deps' 'trove4j' '1.0.20200330'
 $annotations = Find-Jar 'org.jetbrains' 'annotations' '13.0'
-$coroutines = Find-Jar 'org.jetbrains.kotlinx' 'kotlinx-coroutines-core-jvm' '1.8.0'
-$gson = Find-Jar 'com.google.code.gson' 'gson' '2.11.0'
+$coroutines = Find-Jar 'org.jetbrains.kotlinx' 'kotlinx-coroutines-core-jvm' '1.7.3'
+$gson = Find-Jar 'com.google.code.gson' 'gson' '2.10.1'
 $javaBin = 'C:/Program Files/Android/Android Studio/jbr/bin/java.exe'
 if (!(Test-Path -LiteralPath $javaBin)) { $javaBin = 'java' }
 $compilerClasspath = @($compiler,$stdlib,$runtime,$daemon,$trove,$annotations,$coroutines) -join ';'
