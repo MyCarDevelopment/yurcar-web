@@ -28,6 +28,7 @@ export async function mountMap(pointIndex){
  const root=document.querySelector('.service-map');
  if(!root)return;
  const $=s=>root.querySelector(s),box=$('#full-map'),list=$('#full-map-results'),detail=$('#map-detail'),query=$('#full-map-search'),status=$('#map-status'),toggle=$('#list-toggle');
+ let loadingApi=Boolean(webKey&&navigator.onLine);
  let overview=Boolean(state.query||state.types.length||pointIndex||location.hash==='#map/pound'),active=true,api,user,focus,selected,rows=[],timer,open=!matchMedia('(max-width:760px)').matches;
  const point=/^\d+$/.test(pointIndex)?c.places[pointIndex]:null;
  if(point||location.hash==='#map/pound'){
@@ -49,6 +50,7 @@ export async function mountMap(pointIndex){
   }
   box.hidden=false;
   if(api){api.resize();api.update(rows,focus,user,overview);status.textContent='Выберите метку на карте или место в списке.';return}
+  if(loadingApi){status.textContent='Загружаем Яндекс Карты…';return}
   const url=widgetUrl(rows,focus,user,overview);
   if(box.firstChild?.src!==url){
    const frame=document.createElement('iframe');
@@ -100,6 +102,7 @@ export async function mountMap(pointIndex){
   update();
  };
  const geo=$('#geo-locate');
+ geo.title='Показать координаты на Яндекс Картах. На устройстве они не сохраняются.';
  geo.onclick=()=>{
   if(!navigator.geolocation){status.textContent='Браузер не поддерживает геолокацию.';return}
   geo.disabled=true;status.textContent='Определяем местоположение для показа на Яндекс Картах…';
@@ -113,11 +116,11 @@ export async function mountMap(pointIndex){
  window.addEventListener('online',draw);window.addEventListener('offline',draw);
  update(0,overview);
  if(point)select(point);
- if(webKey&&navigator.onLine){
+ if(loadingApi){
   try{
-   const ym=await loadMaps(webKey);
+   const ym=await loadMaps(webKey);loadingApi=false;
    if(!active||!root.isConnected)return;
    box.replaceChildren();api=interactive(ym,box,select);draw();
-  }catch{if(active){api?.destroy();api=null;draw()}}
+  }catch{loadingApi=false;if(active){api?.destroy();api=null;draw()}}
  }
 }

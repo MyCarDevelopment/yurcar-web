@@ -30,7 +30,14 @@ export function loadMaps(key){
   const timer=setTimeout(fail,12000);
   script.src='https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey='+encodeURIComponent(key);
   script.onerror=fail;
-  script.onload=()=>window.ymaps?.ready?window.ymaps.ready(()=>{clearTimeout(timer);resolve(window.ymaps)},fail):fail();
+  script.onload=()=>{
+   const ym=window.ymaps;
+   if(!ym?.ready||ym.env?.apikeyValid===false)return fail();
+   ym.ready(()=>{
+    if(ym.env?.apikeyValid===false)return fail();
+    clearTimeout(timer);resolve(ym);
+   },fail);
+  };
   document.head.append(script);
  });
  return loading;
@@ -49,7 +56,7 @@ export function interactive(ym,container,select){
     const pin=new ym.Placemark(coords(p),{iconContent:letter,hintContent:p.companyName},{preset:'islands#circleIcon',iconColor:color});
     pin.events.add('click',()=>select(p));return pin;
    }));
-   if(marker)map.geoObjects.remove(marker);
+   if(marker){map.geoObjects.remove(marker);marker=null}
    if(user){
     marker=new ym.Placemark(coords(user),{hintContent:'Вы здесь'},{preset:'islands#blueCircleDotIcon'});
     map.geoObjects.add(marker);
