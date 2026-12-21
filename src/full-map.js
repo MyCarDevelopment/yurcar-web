@@ -4,18 +4,19 @@ import {normalized} from './full-model.js';
 import {categories,route,widgetUrl,loadMaps,interactive} from './yandex.js';
 import {webKey} from './map-config.js';
 
+const places=[...c.places.filter(p=>p.type!=="PARKING"),...[{"latitude": 59.832351, "longitude": 30.373927, "type": "PARKING", "companyName": "Парковка · Купчино, Витебский проспект", "services": ["Витебский проспект, 92А", "Перехватывающая стоянка"], "sourceUrl": "https://urbanplaces.su/ru_sankt-peterburg/sankt-peterburg/card-70000001063943642-kupchino"}, {"latitude": 59.832505, "longitude": 30.376813, "type": "PARKING", "companyName": "Парковка · Купчино, Балканская", "services": ["Балканская, 5 лит. П", "У метро"], "sourceUrl": "https://urbanplaces.su/ru_sankt-peterburg/sankt-peterburg/card-1936355-gorodskoj-tsentr-upravleniya-parkovkami-sankt-peterburga"}, {"latitude": 59.930948, "longitude": 30.43577, "type": "PARKING", "companyName": "Парковка · Ладожская", "services": ["Перехватывающая стоянка у метро"], "sourceUrl": "https://parking.spb.ru/"}, {"latitude": 59.9317513, "longitude": 30.4410629, "type": "PARKING", "companyName": "Парковка · Ладожский вокзал", "services": ["Зольная улица", "У вокзала"], "sourceUrl": "https://spb.avtotochki.ru/catalog/parkovki-zolnaya-ulitsa/pt10c17244/"}]];
 let cleanup=()=>{};
 const state={types:[],query:''};
 export function filterPlaces(query,types=[]){
  const words=normalized(query).trim().split(/\s+/);
- return c.places.filter(p=>{
+ return places.filter(p=>{
   const text=normalized([p.companyName,categories[p.type][0],...p.services].join(' '));
   return (!types.length||types.includes(p.type))&&words.every(word=>text.includes(word));
  });
 }
 export const mapHTML=()=>`<section class="service-map">
  <div class="section-title"><div><h1>Сервисы на карте</h1><p class="muted">СПб и Ленобласть · подборка мест</p></div><button id="list-toggle" class="secondary" aria-controls="full-map-results">Список</button></div>
- <div class="map-links"><a class="secondary" href="#services">Услуги</a></div>
+ <div class="map-links"><button class="secondary" id="map-services">Только услуги</button></div>
  <div class="map-search"><input id="full-map-search" type="search" placeholder="Название, услуга или адрес" aria-label="Поиск мест"><button class="secondary" id="geo-locate">Моё местоположение</button></div>
  <div class="map-filters" role="group" aria-label="Категории мест"><button data-type="">Все</button>${Object.entries(categories).map(([id,[label,color]])=>`<button data-type="${id}" style="--pin:${color}">${label} · <span></span></button>`).join('')}</div>
  <div class="map-toolbar"><span id="place-count" aria-live="polite"></span><button class="quiet" id="map-fit">Все на карте</button></div>
@@ -30,7 +31,7 @@ export async function mountMap(pointIndex){
  const $=s=>root.querySelector(s),box=$('#full-map'),list=$('#full-map-results'),detail=$('#map-detail'),query=$('#full-map-search'),status=$('#map-status'),toggle=$('#list-toggle');
  let loadingApi=Boolean(webKey&&navigator.onLine);
  let overview=Boolean(state.query||state.types.length||pointIndex||location.hash==='#map/pound'),active=true,api,user,focus,selected,rows=[],timer,open=!matchMedia('(max-width:760px)').matches;
- const point=/^\d+$/.test(pointIndex)?c.places[pointIndex]:null;
+ const point=/^\d+$/.test(pointIndex)?places[pointIndex]:null;
  if(point||location.hash==='#map/pound'){
   state.query='';state.types=point?[]:['POUND'];
  }
@@ -72,7 +73,7 @@ export async function mountMap(pointIndex){
  function select(p){
   clearTimeout(timer);
   selected=focus=p;card(p);
-  for(const b of list.querySelectorAll('[data-place]'))b.setAttribute('aria-pressed',String(c.places[b.dataset.place]===p));
+  for(const b of list.querySelectorAll('[data-place]'))b.setAttribute('aria-pressed',String(places[b.dataset.place]===p));
   if(p&&matchMedia('(max-width:760px)').matches)showList(false);
   draw();
   if(p)detail.scrollIntoView({block:'nearest'});
@@ -87,18 +88,19 @@ export async function mountMap(pointIndex){
   }
   $('#place-count').textContent='Найдено: '+rows.length;
   $('#map-fit').disabled=!rows.length;
-  list.innerHTML=rows.map(p=>`<button data-place="${c.places.indexOf(p)}" style="--pin:${categories[p.type][1]}"><strong>${e(p.companyName)}</strong><small>${categories[p.type][0]}</small><span>${e(p.services.at(-1))}</span></button>`).join('')||'<h3>Места не найдены</h3><button class="secondary" id="map-reset">Сбросить фильтры</button>';
+  list.innerHTML=rows.map(p=>`<button data-place="${places.indexOf(p)}" style="--pin:${categories[p.type][1]}"><strong>${e(p.companyName)}</strong><small>${categories[p.type][0]}</small><span>${e(p.services.at(-1))}</span></button>`).join('')||'<h3>Места не найдены</h3><button class="secondary" id="map-reset">Сбросить фильтры</button>';
   list.scrollTop=0;showList(open||!rows.length);
   if($('#map-reset'))$('#map-reset').onclick=()=>{query.value='';state.types=[];update()};
   timer=setTimeout(draw,delay);
  }
- list.onclick=event=>{const b=event.target.closest('[data-place]');if(b)select(c.places[b.dataset.place])};
+ list.onclick=event=>{const b=event.target.closest('[data-place]');if(b)select(places[b.dataset.place])};
  toggle.onclick=()=>{showList(!open);if(open)list.scrollIntoView({block:'nearest'})};
  $('#map-fit').onclick=()=>{overview=true;select(null);box.scrollIntoView({block:'nearest'})};
  query.oninput=()=>{open=true;update(350)};
+ $('#map-services').onclick=()=>{state.types=['STO','TIRE','BODYWORK','GLASS'];query.value='';update()};
  for(const b of root.querySelectorAll('[data-type]'))b.onclick=()=>{
   const id=b.dataset.type;
-  state.types=!id?[]:state.types.includes(id)?state.types.filter(x=>x!==id):[...state.types,id];
+  state.types=!id?[]:state.types.includes(id)?state.types.filter(x=>x!==id):id==='PARKING'?[id]:[...state.types.filter(x=>x!=='PARKING'),id];
   update();
  };
  const geo=$('#geo-locate');

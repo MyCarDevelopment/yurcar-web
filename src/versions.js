@@ -19,7 +19,7 @@ export async function versionPicker(form){
  const field=k=>form.elements.namedItem(k);
  const root=document.createElement('div');root.className='versions';
  field('generation').closest('label').before(root);
- root.innerHTML='<label>Поколение по каталогу<select id="series"></select></label><div id="body-photo"></div><label>Модификация<select id="version"></select></label><small><a href="./assets/garage_catalog_license.txt" target="_blank">Источники и лицензия ODbL</a> · <a href="./assets/garage_generations.tsv" download>Скачать каталог</a></small>';
+ root.innerHTML='<label>Поколение по каталогу<select id="series"></select></label><div id="body-photo"></div><label hidden style="display:none">Модификация<select id="version"></select></label><small><a href="./assets/garage_catalog_license.txt" target="_blank">Источники и лицензия ODbL</a> · <a href="./assets/garage_generations.tsv" download>Скачать каталог</a></small>';
  const series=root.querySelector('#series'),version=root.querySelector('#version'),photo=root.querySelector('#body-photo');
  try{catalog??=fetch('./assets/garage_generations.tsv').then(r=>{if(!r.ok)throw Error();return r.text()}).then(parseCatalog);const index=await catalog;
  if(!root.isConnected)return;

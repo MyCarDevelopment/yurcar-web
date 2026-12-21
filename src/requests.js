@@ -30,24 +30,14 @@ function menu(parent,title,values){
   return select;
 }
 export function attachRequests(member,vehicle){
-  const search=document.querySelector('#full-map-search');
-  if(search){
-    const row=document.querySelector('.map-links')||search.parentElement;
-    const parking=add(row,'a','Парковки СПб ↗','secondary');
-    parking.href='https://parking.spb.ru/';
-    parking.target='_blank';
-    parking.rel='noopener noreferrer';
-    button(row,'Помощь',()=>openInbox(member,'map'));
-  }
-  if(!member?.consents_current)return;
+  for(const entry of document.querySelectorAll('[data-inbox]'))entry.onclick=()=>openInbox(member,'','',vehicle?vehicle.brand+' '+vehicle.model:'');
+    if(!member?.consents_current)return;
   const profile=document.querySelector('#account-link');
   if(profile) button(profile.parentElement,member.account_type==='company'?'Заявки водителей':'Мои заявки и предложения',()=>openInbox(member),'secondary request-link');
   if(vehicle && member.account_type==='individual'){
-    const focus=vehicle.tasks.find(t=>t.id===vehicle.focusTaskId);
-    if(focus)for(const b of document.querySelectorAll('[data-quote]'))b.onclick=()=>openInbox(member,'care',focus.title,vehicle.brand+' '+vehicle.model);
-    for(const action of document.querySelectorAll('.care-grid [data-action^="complete:"]')){
+  for(const action of document.querySelectorAll('.care-grid [data-action^="complete:"]')){
       const task=vehicle.tasks.find(t=>t.id===action.dataset.action.slice(9));
-      if(task&&task.id!==vehicle.focusTaskId) button(action.parentElement,'Запросить цены',()=>openInbox(member,'care',task.title,vehicle.brand+' '+vehicle.model));
+      if(task) button(action.parentElement,'Запросить цены',()=>openInbox(member,'care',task.title,vehicle.brand+' '+vehicle.model));
     }
   }
 }
@@ -91,6 +81,11 @@ export function openInbox(member,source='',title='',car='',ticket='',inline=null
       main.replaceChildren();
       if(!data.ready)add(main,'p','Опубликуйте карточку с услугами в профиле.');
       else add(main,'p',data.business?'По категориям вашей компании. Один ответ на заявку.':'Для записи позвоните в сервис. Цены предварительные.');
+      if(!data.business&&!ticket)button(main,'+ Создать заявку',compose,'primary');
+      if(data.business&&data.ready){
+        const answered=data.items.filter(row=>row.quotes.length).length;
+        add(main,'h3','Без ответа · '+(data.items.length-answered)+'   /   Ваши отклики · '+answered);
+      }
       button(main,'Обновить',()=>send());
       if(!data.items.length)add(main,'p','Активных заявок пока нет.');
       if(ticket)button(main,'Все заявки',()=>{ticket='';send()});
@@ -99,7 +94,7 @@ export function openInbox(member,source='',title='',car='',ticket='',inline=null
         if(ticket&&row.id!==ticket)continue;
         const card=add(main,'article','','panel');
         const base='/'+row.id;
-        add(card,'small',row.source==='map'?'ПОМОЩЬ НА ДОРОГЕ':'ПЛАН ОБСЛУЖИВАНИЯ','eyebrow');
+        add(card,'small',row.source==='map'?'ПОМОЩЬ НА ДОРОГЕ':'ЗАБОТА','eyebrow');
         add(card,'h3',row.title);
         add(card,'p',[row.area,row.car,categories.find(c=>c.id===row.category)?.title].filter(Boolean).join(' · '));
         add(card,'p','До '+new Date(row.expires*1000).toLocaleString('ru-RU'));
@@ -128,20 +123,25 @@ export function openInbox(member,source='',title='',car='',ticket='',inline=null
       if(saved||!main.children.length){main.replaceChildren();button(main,'Обновить',()=>send());}
     }finally{busy=false;main.inert=false;dialog.scrollTop=0;}
   }
-  if(!source||member.account_type==='company'){send();return;}
-  add(main,'h3',source==='map'?'Помощь на дороге · 24 часа':'Работа из плана · 7 дней');
+  function compose(){
+  source='care';
+  main.replaceChildren();
+  status.textContent='';
+  add(main,'h3',source==='map'?'Помощь на дороге · 24 часа':'Новая заявка · 7 дней');
   if(source==='map')add(main,'p','Это не экстренный вызов. Ответ не гарантирован.');
   add(main,'p','Заявку увидят все компании, опубликовавшие услуги в этой категории. Юркар не проверяет их реквизиты. Не указывайте контакты, номера, VIN или точный адрес.');
   const form=add(main,'form');
   const category=menu(form,'Категория',categories.map(c=>[c.id,c.title]));
-  category.value=source==='map'?'towing':'maintenance';
-  const job=field(form,'Что требуется',title,80);
+  category.value=/эвакуа/i.test(title)?'towing':'maintenance';
+  const job=field(form,'Опишите работу своими словами',title,80);
   const area=field(form,'Город или район','',50);
   const model=field(form,'Марка и модель · необязательно',car,60,false);
   model.minLength=0;
   const opt=add(form,'label','Письмо о первом предложении');
   const notify=add(opt,'input');notify.type='checkbox';opt.prepend(notify);
-  add(form,'button','Показать компаниям','primary');
+  add(form,'button','Опубликовать заявку','primary');
   button(form,'Мои заявки',()=>send());
   form.onsubmit=e=>{e.preventDefault();send('',{source,category:category.value,title:job.value,area:area.value,car:model.value,notify:notify.checked});};
+  }
+  if(!source||member.account_type==='company')send();else compose();
 }

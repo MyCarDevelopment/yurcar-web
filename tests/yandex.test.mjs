@@ -5,7 +5,10 @@ import {route,widgetUrl,categories} from '../src/yandex.js';
 import {content} from '../src/android-content.js';
 
 test('Android map search includes service category, multiword address and ё',()=>{
- assert.deepEqual(filterPlaces(''),content.places);
+ const parking=filterPlaces('', ['PARKING']);
+ assert.equal(parking.length,4);
+ assert.equal(filterPlaces('Купчино',['PARKING']).length,2);
+ assert.deepEqual(filterPlaces(''),[...content.places,...parking]);
  assert.equal(filterPlaces('Салова 17',['POUND']).length,1);
  assert.equal(filterPlaces('Салова 17',['TIRE']).length,0);
  assert.deepEqual(filterPlaces('автостекла'),filterPlaces('Автостёкла'));

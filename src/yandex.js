@@ -1,4 +1,5 @@
 export const categories={
+ PARKING:['Парковки','#5ab7ff','P','bl'],
  STO:['СТО','#ffa666','С','or'], TIRE:['Шиномонтаж','#9bd5c0','Ш','gn'],
  BODYWORK:['Кузовной ремонт','#b7c6ff','К','vv'], POUND:['Штрафстоянки','#ffd88d','П','yl'],
  GLASS:['Автостёкла','#89d7f1','А','bl']

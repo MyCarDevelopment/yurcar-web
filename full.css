@@ -47,3 +47,9 @@
 }
 
 .map-layout.with-list:has(#full-map[hidden]){grid-template-columns:1fr}
+
+#city-feed{display:grid;gap:10px;margin:16px 0}
+#service-top .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+#service-top .actions a{padding:18px 10px;text-align:center}
+#service-top[hidden],.native-service-category[hidden]{display:none}
+.garage-section-tabs[role=tablist]{grid-template-columns:repeat(2,1fr)}
