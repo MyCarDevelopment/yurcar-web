@@ -1,3 +1,4 @@
+import {kinds,details,areaOf,attachArea,quote,summary} from './need.js';
 import {due,today} from './repository.js';
 import {escapeHTML as e} from './extended.js';
 export const conditions={UNSET:'Указать статус',READY:'Машина в строю',REPAIR:'Нужен ремонт',SERVICE:'Нужно ТО',UPGRADE:'Хочу доработку'};
@@ -21,18 +22,50 @@ export function updateCondition(car,state,title){
  car.condition=state;car.focusTaskId=job?.id??null;
 }
 export function careBox(car,home=true){
- const {state,job}=statusOf(car),count=car?.tasks.length,late=car?.tasks.filter(t=>due(t,car)).length;
- const subtitle=!car?'Статус авто и план работ':state==='UNSET'?(count?'В плане · '+count:'Как машина?'):conditions[state];
- return `<section class="care-box ${state}" ${home?'':'data-garage-group="care"'}><button class="care-line" ${car?'data-condition':'data-plan'}><span aria-hidden="true">${state==='READY'?'✓':'♡'}</span><div><strong>Статус авто</strong><b>${subtitle}</b>${job?e(job.title):''}${late?'<small>Пора проверить · '+late+'</small>':''}</div>›</button>${car?`<div class="actions"><button class="quiet" data-condition>${state==='UNSET'?'Указать':'Изменить'} статус</button>${home?'<button class="quiet" data-plan>План · '+count+'</button>':''}</div>`:''}</section>`;
+ const {job}=statusOf(car),n=car?.need,late=car?.tasks.filter(t=>due(t,car)).length;
+ return `<section class="care-box" ${home?'':'data-garage-group="care"'}><button class="care-line" ${car?'data-condition':'data-plan'}><span aria-hidden="true">♡</span><div><strong>Состояние вашего авто</strong><b>${e(n?summary(n):job?.title||'Что нужно машине?')}</b>${n?e(areaOf(n)):''}${late?'<small>Пора проверить · '+late+'</small>':''}</div>›</button>${car?`<div class="actions"><button class="quiet" data-condition>${n||job?'Изменить':'Указать'}</button>${quote(n)?'<button class="quiet" data-quote>Запросить цену →</button>':''}${home?'<button class="quiet" data-plan>План · '+car.tasks.length+'</button>':''}</div>`:''}</section>`;
 }
 export function editCondition(car,onSave){
- const {state,job}=statusOf(car);
+ const {state,job}=statusOf(car),n=car.need||{},initial=n.kind||({REPAIR:'Нужен ремонт',SERVICE:'Нужно ТО'})[state];
  const dialog=document.createElement('dialog');dialog.className='full-dialog condition-editor';
- dialog.innerHTML=`<form><h2>Как машина?</h2><p>${e(car.brand+' '+car.model)}</p>${Object.entries(conditions).slice(1).map(([k,v])=>`<label><input required type="radio" name="state" value="${k}" ${state===k?'checked':''}> ${v}</label>`).join('')}<div><label>Что требуется<input name="job" list="plan-items" maxlength="100" placeholder="Например, заменить колодки" value="${e(job?.title||'')}"></label><datalist id="plan-items">${car.tasks.map(t=>`<option value="${e(t.title)}"></option>`).join('')}</datalist><p>Выберите работу из плана или введите новую. Добавим её в личный план без срока. Компании увидят только опубликованную заявку.</p></div><p role="alert"></p><button class="primary">Сохранить</button> <button type="button" class="quiet">Отмена</button></form>`;
+ dialog.innerHTML=`<form><h2>${e(car.brand+' '+car.model)}</h2><h3>1　Что нужно?</h3>
+ ${Object.keys(kinds).map(kind=>`<label class="kind"><input required type="radio" name="kind" value="${kind}" ${initial===kind?'checked':''}>${kind}</label>`).join('')}
+ <div><label id="detail-wrap"><span></span><select name="detail"></select></label>
+ <p id="deal-note">Автоподбор пока доступен только для личной записи.</p>
+ <h3>2　Где и когда?</h3><div id="area"></div>
+ <label>Адрес · только для себя<input name="address" maxlength="120"></label>
+ <label>Дата · необязательно<input type="date" name="date" min="${today()}"></label>
+ <div class="actions">${['Сегодня','Завтра','Через неделю','Без даты'].map((s,i)=>`<button type="button" class="quiet" data-days="${[0,1,7,-1][i]}">${s}</button>`).join('')}</div>
+ <h3>3　Детали</h3><label>Комментарий · необязательно<textarea name="comment" maxlength="400"></textarea></label>
+ <p>Сохранится только у вас. Запросить цену можно отдельно.</p></div>
+ <p role="alert"></p><div class="actions"><button class="primary">Сохранить</button><button type="button" class="quiet" id="cancel">Отмена</button></div>
+ ${car.need||job?'<button type="button" class="quiet" id="clear-need">Сбросить состояние</button>':''}</form>`;
  document.body.append(dialog);dialog.onclose=()=>dialog.remove();
- const f=dialog.querySelector('form');f.onchange=()=>{f.querySelector('div').hidden=['READY',''].includes(f.elements.state.value)};f.onchange();
- f.querySelector('[type=button]').onclick=()=>dialog.close();
- f.onsubmit=async ev=>{ev.preventDefault();try{await onSave(f.elements.state.value,f.elements.job.value);dialog.close()}catch(err){f.querySelector('[role=alert]').textContent=err.message}};
+ const f=dialog.querySelector('form'),a=f.elements,location=attachArea(f.querySelector('#area'),n);
+ a.address.value=n.address||'';a.date.value=n.date||'';a.comment.value=n.comment??job?.title??'';
+ function sync(){
+  const list=details(a.kind.value);
+  f.querySelector('#detail-wrap').hidden=!list.length;
+  f.querySelector('#detail-wrap span').textContent=a.kind.value==='Нужен ремонт'?'Что ремонтируем?':'Цель';
+  f.querySelector('#deal-note').hidden=a.kind.value!=='Нужен автоподбор';
+  a.detail.required=!!list.length;
+  a.detail.replaceChildren(new Option('Выберите вариант',''),...list.map(v=>new Option(v,v)));
+ }
+ sync();if(n.detail)a.detail.value=n.detail;
+ for(const radio of a.kind)radio.onchange=sync;
+ for(const b of f.querySelectorAll('[data-days]'))b.onclick=()=>{
+  const day=new Date(today()+'T00:00:00Z'),offset=Number(b.dataset.days);
+  day.setUTCDate(day.getUTCDate()+offset);a.date.value=offset<0?'':day.toISOString().slice(0,10);
+ };
+ f.querySelector('#cancel').onclick=()=>dialog.close();
+ async function store(value){
+  try{await onSave(value);dialog.close()}catch(err){f.querySelector('[role=alert]').textContent=err.message}
+ }
+ const clear=f.querySelector('#clear-need');if(clear)clear.onclick=()=>store(null);
+ f.onsubmit=ev=>{
+  ev.preventDefault();
+  store({kind:a.kind.value,detail:a.detail.value,...location(),address:a.address.value.trim(),date:a.date.value,comment:a.comment.value.trim()});
+ };
  dialog.showModal();
 }
 

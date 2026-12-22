@@ -1,4 +1,4 @@
-import {taskLabel,careBox,editCondition,updateCondition} from './care.js';
+import {taskLabel,careBox,editCondition} from './care.js';
 import {mountBell} from './alerts.js';
 import {businessHTML,mountCompany} from './business.js';
 import {icon as navIcon} from './nav.js';
@@ -85,9 +85,9 @@ if(feed)fetch('https://api.yurcar.ru/v1/city-stories',{cache:'no-store',signal:A
 for(const b of document.querySelectorAll('[data-plan]'))b.onclick=()=>{try{sessionStorage.setItem('yurcar.garage.tab','care')}catch{}location.hash='garage'};
 for(const b of document.querySelectorAll('[data-condition]'))b.onclick=()=>{
  const owner=member?.id,car=active();if(!car)return;
- editCondition(car,async(state,title)=>{
+ editCondition(car,async need=>{
   if(owner!==member?.id||active()!==car)throw Error('Карточка изменилась. Откройте её заново.');
-  const next=structuredClone(data);updateCondition(next.vehicles.find(v=>v.id===car.id),state,title);await save(next);
+  const next=structuredClone(data);Object.assign(next.vehicles.find(v=>v.id===car.id),{need,condition:"UNSET",focusTaskId:null});await save(next);
  });
 };
 if ($('#full-service-search')) businessListings(route);
@@ -112,6 +112,7 @@ async function businessListings(route) {
   const top = $('#service-top');
   if(top){
     top.before(search.closest('label'));
+    if(member?.account_type==='company')document.querySelector('#quick-price')?.remove();
     search.addEventListener('input',()=>{
       const q=search.value.trim().toLowerCase();
       top.hidden=!!q;

@@ -1,3 +1,4 @@
+import {areaOf,attachArea,quote} from './need.js';
 import {content} from './android-content.js';
 
 const endpoint='https://api.yurcar.ru/v1/me/requests';
@@ -30,6 +31,11 @@ function menu(parent,title,values){
   return select;
 }
 export function attachRequests(member,vehicle){
+  const model=vehicle?vehicle.brand+' '+vehicle.model:'';
+  for(const entry of document.querySelectorAll('[data-new-price],[data-quote]'))entry.onclick=()=>{
+    const preset=entry.hasAttribute('data-quote')?quote(vehicle?.need):null;
+    openInbox(member,'care',preset?.title||'',model,'',null,preset);
+  };
   for(const entry of document.querySelectorAll('[data-inbox]'))entry.onclick=()=>openInbox(member,'','',vehicle?vehicle.brand+' '+vehicle.model:'');
     if(!member?.consents_current)return;
   const profile=document.querySelector('#account-link');
@@ -42,7 +48,7 @@ export function attachRequests(member,vehicle){
   }
 }
 
-export function openInbox(member,source='',title='',car='',ticket='',inline=null){
+export function openInbox(member,source='',title='',car='',ticket='',inline=null,preset=null){
   if(!member?.consents_current){location.hash='settings';return;}
   const dialog=inline||add(document.body,'dialog','','full-dialog job-dialog');
   dialog.dataset.owner=member.id;
@@ -94,7 +100,7 @@ export function openInbox(member,source='',title='',car='',ticket='',inline=null
         if(ticket&&row.id!==ticket)continue;
         const card=add(main,'article','','panel');
         const base='/'+row.id;
-        add(card,'small',row.source==='map'?'ПОМОЩЬ НА ДОРОГЕ':'ЗАБОТА','eyebrow');
+        add(card,'small',row.source==='map'?'ПОМОЩЬ НА ДОРОГЕ':'ЗАПРОС ЦЕНЫ','eyebrow');
         add(card,'h3',row.title);
         add(card,'p',[row.area,row.car,categories.find(c=>c.id===row.category)?.title].filter(Boolean).join(' · '));
         add(card,'p','До '+new Date(row.expires*1000).toLocaleString('ru-RU'));
@@ -132,16 +138,16 @@ export function openInbox(member,source='',title='',car='',ticket='',inline=null
   add(main,'p','Заявку увидят все компании, опубликовавшие услуги в этой категории. Юркар не проверяет их реквизиты. Не указывайте контакты, номера, VIN или точный адрес.');
   const form=add(main,'form');
   const category=menu(form,'Категория',categories.map(c=>[c.id,c.title]));
-  category.value=/эвакуа/i.test(title)?'towing':'maintenance';
+  category.value=preset?.category||(/эвакуа/i.test(title)?'towing':'maintenance');
   const job=field(form,'Опишите работу своими словами',title,80);
-  const area=field(form,'Город или район','',50);
+  const area=attachArea(form,preset||{});
   const model=field(form,'Марка и модель · необязательно',car,60,false);
   model.minLength=0;
   const opt=add(form,'label','Письмо о первом предложении');
   const notify=add(opt,'input');notify.type='checkbox';opt.prepend(notify);
   add(form,'button','Опубликовать заявку','primary');
   button(form,'Мои заявки',()=>send());
-  form.onsubmit=e=>{e.preventDefault();send('',{source,category:category.value,title:job.value,area:area.value,car:model.value,notify:notify.checked});};
+  form.onsubmit=e=>{e.preventDefault();send('',{source,category:category.value,title:job.value,area:areaOf(area()),car:model.value,notify:notify.checked});};
   }
   if(!source||member.account_type==='company')send();else compose();
 }
