@@ -37,7 +37,7 @@ export function editCondition(car,onSave){
  <label>Дата · необязательно<input type="date" name="date" min="${today()}"></label>
  <div class="actions">${['Сегодня','Завтра','Через неделю','Без даты'].map((s,i)=>`<button type="button" class="quiet" data-days="${[0,1,7,-1][i]}">${s}</button>`).join('')}</div>
  <h3>3　Детали</h3><label>Комментарий · необязательно<textarea name="comment" maxlength="400"></textarea></label>
- <p>Сохранится только у вас. Запросить цену можно отдельно.</p></div>
+ <p>Сохранится в вашем аккаунте. Адрес и комментарий в заявку не попадут.</p></div>
  <p role="alert"></p><div class="actions"><button class="primary">Сохранить</button><button type="button" class="quiet" id="cancel">Отмена</button></div>
  ${car.need||job?'<button type="button" class="quiet" id="clear-need">Сбросить состояние</button>':''}</form>`;
  document.body.append(dialog);dialog.onclose=()=>dialog.remove();
